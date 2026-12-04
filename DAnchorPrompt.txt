@@ -1,0 +1,127 @@
+Thank you for the clarification. I now fully understand the logic you want to apply when dealing with the paired token and the price update process. Here’s the updated explanation of how the price update should work, incorporating your clarification. I've adjusted the text to reflect the precise handling of the paired token when it appears or doesn't appear in CAtokens.txt.
+
+Prompt for DAnchor.js
+The task is to build a Node.js program named DAnchor.js, which continuously monitors and processes blockchain transactions for specific tokens listed in the CAtokens.txt file. The program should meet the following requirements:
+
+1. Startup Console Prompt with ASCII Menu:
+On startup, the program should display a visually appealing ASCII art menu that offers the user two options:
+With Users' Total Holdings
+Without Users' Total Holdings (Improves Speed by 10,000%)
+Additionally, it should display these links in the menu:
+
+Website: www.dioalmaprotocol.pt
+Telegram: t.me/dioalmaprotocol
+Menu Options Explanation:
+
+With Total Holdings: The program will fetch both the token holders' total holdings and the total supply of the token for every transaction.
+Without Total Holdings: The program will not query the blockchain for holders' total holdings or total supply. Instead, the respective fields in the output will be filled with placeholders like "Buyers holdings" and "Total supply" without querying the blockchain. This option greatly improves processing speed by reducing the number of API calls.
+2. Handling Multiple Currencies Concurrently:
+For each token listed in CAtokens.txt, the program will:
+
+Create a file named webpage_content_<token_name>.txt, which records the latest 500 transactions for that currency.
+Transactions will be written in reverse chronological order, meaning the newest transactions are written at the top.
+The program will handle transactions for multiple currencies concurrently (asynchronously) to ensure efficient real-time processing, writing to their respective files as transactions are found.
+
+3. LUNA and DINHEIROS Special Handling:
+LUNA (uluna): Only the price is recorded in webpage_content_luna.txt, no transaction details. The price for LUNA is fetched from CoinGecko, as done in the original lunaHook.js.
+DINHEIROS: Since DINHEIROS has no decimals, amounts should be shown as integers (e.g., 1 DINHEIROS should be displayed as 1, not 0.000001). However, large numbers should still use the appropriate suffix (e.g., m, b, tn).
+4. Transaction Fetching & Writing:
+The program continuously fetches the latest 5 pages of transactions for each token. The transactions must be processed and written immediately as they are retrieved, without waiting for all 5 pages to be fetched first.
+
+Transactions are returned from the blockchain in oldest-first order, but must be written in newest-first order in the file (reverse chronological).
+
+If a transaction involves multiple swaps for different tokens, only the swap related to the token’s contract address in CAtokens.txt should be processed to prevent errors.
+
+5. Transaction Caching & Error Handling:
+Transaction Cache System:
+
+The program will implement a two-level caching system:
+First, in RAM: The transaction cache will be stored in memory using a standard cache function. This allows the system to quickly check whether a transaction has already been processed.
+Second, in a .pkl file: The program will also write the processed transaction IDs (txid) to a .pkl file for persistence across program restarts.
+Cache Behavior:
+
+The RAM cache will be handled by the operating system automatically, ensuring optimal memory usage during runtime.
+The .pkl file will store up to 1000 transaction IDs. Once this limit is reached, the program will overwrite the oldest transaction ID in the .pkl file, maintaining only the most recent 1000 processed transactions.
+Important: Once a transaction is marked as processed (cached both in RAM and the .pkl file), it is never reprocessed. This includes skipping any blockchain queries related to holders' total holdings, total supply, and transaction details.
+
+A transaction is only marked as processed if all required fields (timestamp, BUY/SELL, amounts, etc.) are successfully fetched and written. If any data is missing or incomplete (e.g., due to API errors), the transaction is skipped and reprocessed until it’s fully completed.
+
+If the user selects the "Without Total Holdings" option, the program will skip all blockchain queries related to holders’ total holdings and total supply. In this case, the program will simply write placeholders in the output ("Buyers holdings" and "Total supply") where those values would have been.
+
+6. Transaction Template:
+The format for writing transactions is based on the existing template in lunaHook.js. The exact order and layout of the transaction fields should be as follows:
+
+Line 1: Timestamp
+
+Line 2: BUY/SELL indicator
+
+Line 3: CAtoken name
+
+Line 4: Paired token name
+
+Total Holdings (optional):
+
+Line 5: Trader’s total holdings (only if the user selected the "With Total Holdings" option. Otherwise, write "Buyers holdings").
+Line 6: CAtoken total supply (only if the user selected the "With Total Holdings" option. Otherwise, write "Total supply").
+Line 7: CAtoken amount being traded
+
+Line 8: Paired token amount being traded
+
+Addresses and Links:
+
+Line 9: Holder's address (shortened version, e.g., xxxx...yyyy)
+Line 10: Holder's address with Coinhall link (e.g., https://chainsco.pe/terra2/address/<address>)
+Line 11: Transaction hash (shortened version, e.g., xxxx...yyyy)
+Line 12: Transaction hash with Coinhall link (e.g., https://chainsco.pe/terra2/tx/<txhash>)
+Each of these data points should be written on a separate line. If any data is missing, the transaction should not be marked as processed, and it should be reprocessed later.
+
+7. Price Updates:
+Main Token Price Update:
+
+The price for each token is updated using the most recent transaction unless the fourth element in CAtokens.txt specifies a specific paired token (e.g., Luna).
+Paired Token Handling:
+
+If the paired token in the transaction matches the fourth element of the main token's entry in CAtokens.txt (e.g., Luna), the price of the main token will be updated using this transaction.
+If the paired token does not match the fourth element (e.g., if Escudos is the paired token but Luna is specified in CAtokens.txt), the transaction will still be logged, but the price of the main token will not be updated.
+No Fourth Element:
+
+If the fourth element in CAtokens.txt is left blank for the main token, the program will check whether the paired token is listed in CAtokens.txt as a main token. If it is, the program will fetch the price for the paired token and use it to update the price of the main token.
+Paired Token Not in CAtokens.txt:
+
+If the paired token is not listed in CAtokens.txt at all, the transaction will still be logged because it involves the main token, but the price for the main token will not be updated.
+Always use the most recent transaction to update the price if conditions are met; older transactions should never update the price.
+
+8. Transaction Writing Conditions:
+A transaction should only be written to the file if all necessary data is successfully retrieved. If data is missing, the transaction should be skipped and reprocessed on the next pass.
+If a transaction is already marked as processed (cached both in RAM and in the .pkl file), it is not reprocessed—this includes skipping all related queries for holders’ total holdings, total supply, and price updates.
+9. Debugging & Logging:
+The program will maintain a DAnchorDebug.txt file, capped at 1000 lines, to store detailed logs of all operations, errors, and steps.
+Console logs will only report essential transaction details, such as:
+Token name
+Whether the transaction was skipped or processed
+Time since the last transaction was processed
+Total number of successfully processed transactions
+The console should display how long ago the last transaction was processed, and the total number of processed transactions should reset upon restart.
+
+10. Caching Processed Transactions Across Restarts:
+The program will cache processed transactions in RAM during runtime, ensuring fast lookups for whether a transaction has already been processed.
+
+Additionally, the program will write processed transactions to a .pkl file to ensure persistence across program restarts. This .pkl file will store a maximum of 1000 transaction IDs, overwriting the oldest transaction IDs once the limit is reached.
+
+The cache should track all processed transactions across sessions, ensuring that no already processed transaction is ever reprocessed. This includes skipping the recalculation of holders’ total holdings and total supply, to ensure accuracy based on the transaction's original timestamp.
+
+11. Final Considerations:
+Each token's webpage_content_<token>.txt file should contain a maximum of 500 transactions, with older transactions being removed to make room for new ones as needed.
+
+The program should continuously fetch and process transactions from the first five pages available on the blockchain. Once the last page is processed, the program will loop back and scan for new transactions, ensuring that no transaction is missed or reprocessed.
+
+12. Price Update Conditions:
+The price is only updated if the transaction's paired token matches the one specified in the fourth element of CAtokens.txt.
+
+If the fourth element is absent, the price will be calculated using the most recent paired token in the transaction (if it is listed in CAtokens.txt).
+
+If the paired token is not listed in CAtokens.txt, the transaction will still be logged, but the price for the main token will not be updated.
+
+Important: For transactions already marked as processed (in RAM or the .pkl file), no price updates should be made.
+
+This is the complete, updated specification for your DAnchor.js program, incorporating your latest clarification regarding paired token handling and price updates. Let me know if this version is ready for coding or if further adjustments are needed!
